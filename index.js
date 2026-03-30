@@ -50,7 +50,7 @@ app.use(express.json())
 // En la siguiente etapa del laboratorio conectaremos a PostgreSQL.
 //
 // TODO: Reemplazar este array por una conexión real a PostgreSQL
-const clientes = []
+const clients = []
 
 // =============================================================================
 // RUTAS (ENDPOINTS)
@@ -74,15 +74,15 @@ const clientes = []
 app.get('/', (req, res) => {
   // res.json() convierte el objeto a JSON y lo envía como respuesta.
   // Express automáticamente pone el header: Content-Type: application/json
-  res.status(200).json({ clientes })
+  res.status(200).json({ clients })
 })
 
 // TODO: GET /:id — Obtener un cliente por su ID
 // app.get('/:id', (req, res) => {
 //   const { id } = req.params  // los :params se leen desde req.params
-//   const cliente = clientes.find(c => c.id === id)
-//   if (!cliente) return res.status(404).json({ error: 'Cliente no encontrado' })
-//   res.status(200).json({ cliente })
+//   const client = clients.find(c => c.id === id)
+//   if (!client) return res.status(404).json({ error: 'Client not found' })
+//   res.status(200).json({ client })
 // })
 
 // -----------------------------------------------------------------------------
@@ -94,7 +94,17 @@ app.get('/', (req, res) => {
 // Request esperado:
 //   POST http://localhost:3000/
 //   Content-Type: application/json
-//   Body: { "nombre": "Juan", "fechaNacimiento": "1990-05-15" }
+//   Body:
+//   {
+//     "firstName": "Ana",
+//     "lastName": "García",
+//     "email": "ana.garcia@email.com",
+//     "phone": "+51 999 123 456",
+//     "birthDate": "1995-03-20",
+//     "isActive": true,
+//     "membershipType": "premium",
+//     "balance": 150.00
+//   }
 //
 // Response:
 //   Status 201 Created → recurso creado exitosamente
@@ -104,20 +114,32 @@ app.post('/', (req, res) => {
   console.log('Body recibido:', req.body)
 
   // Desestructuración: extraemos las propiedades que nos interesan del body.
-  // Es equivalente a:
-  //   const nombre = req.body.nombre
-  //   const fechaNacimiento = req.body.fechaNacimiento
-  const { nombre, fechaNacimiento } = req.body
+  // Tipos de datos que practicamos aquí:
+  //   firstName, lastName, email, phone → string
+  //   birthDate                         → string (formato ISO: "YYYY-MM-DD")
+  //   isActive                          → boolean
+  //   membershipType                    → string ("basic" | "premium" | "vip")
+  //   balance                           → number (decimal)
+  const { firstName, lastName, email, phone, birthDate, isActive, membershipType, balance } = req.body
 
   // Construimos el objeto que vamos a guardar
-  const clienteParaRegistrar = { nombre, fechaNacimiento }
+  const newClient = {
+    firstName,
+    lastName,
+    email,
+    phone,
+    birthDate,
+    isActive,
+    membershipType,
+    balance,
+  }
 
   // Guardamos en nuestro "array-base de datos"
   // TODO: Reemplazar por un INSERT en PostgreSQL
-  clientes.push(clienteParaRegistrar)
+  clients.push(newClient)
 
   // Respondemos con 201 Created y el cliente recién creado
-  res.status(201).json({ cliente: clienteParaRegistrar })
+  res.status(201).json({ client: newClient })
 })
 
 // TODO: PUT /:id — Actualizar un cliente completo

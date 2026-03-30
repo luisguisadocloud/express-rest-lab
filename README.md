@@ -29,7 +29,7 @@ POST / HTTP/1.1                    ← Start Line: verbo + ruta + versión
 Host: localhost:3000               ← Headers: metadatos
 Content-Type: application/json     ← Header: tipo de datos que envío
                                    ← Línea vacía (separador obligatorio)
-{ "nombre": "Juan" }               ← Body: datos (solo en POST, PUT, PATCH)
+{ "firstName": "Ana", "lastName": "García" }  ← Body: datos (solo en POST, PUT, PATCH)
 ```
 
 **Response (lo que devuelve el servidor):**
@@ -37,7 +37,7 @@ Content-Type: application/json     ← Header: tipo de datos que envío
 HTTP/1.1 201 Created               ← Start Line: versión + status code
 Content-Type: application/json     ← Headers: metadatos de la respuesta
                                    ← Línea vacía
-{ "cliente": { "nombre": "Juan" }} ← Body: datos de respuesta
+{ "cliente": { "firstName": "Ana", "lastName": "García" }} ← Body: datos de respuesta
 ```
 
 ---
@@ -78,7 +78,7 @@ Los códigos de respuesta indican si la operación fue exitosa o hubo un error:
 
 - [Node.js](https://nodejs.org/) v o superior
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) instalado y corriendo
-- [Thunder Client](https://www.thunderclient.com/) (extensión de VS Code) o Postman
+- [Thunder Client](https://www.thunderclient.com/) (extensión de VS Code) o [Postman](https://www.postman.com/)
 
 ### 1.1 Crear la carpeta del proyecto
 
@@ -164,38 +164,85 @@ app.get('/', (req, res) => {
 })
 ```
 
-**Prueba en Thunder Client:**
+**Prueba en Thunder Client o Postman:**
 - Método: `GET`
 - URL: `http://localhost:3000/`
 - Respuesta esperada: `200 OK` con `{ "clientes": [] }`
+
+**O desde la terminal con `curl`:**
+```bash
+curl http://localhost:3000/
+```
+> `curl` es un cliente HTTP de línea de comandos. Sin argumentos extra, hace un `GET`. Es lo mismo que lo que hace Thunder Client por debajo — solo que visible.
 
 ### 2.3 Endpoint POST — Crear cliente
 
 ```js
 // POST / → crea un nuevo cliente
 app.post('/', (req, res) => {
-  const { nombre, fechaNacimiento } = req.body
+  const { firstName, lastName, email, phone, birthDate, isActive, membershipType, balance } = req.body
 
-  const clienteParaRegistrar = { nombre, fechaNacimiento }
+  const clienteParaRegistrar = { firstName, lastName, email, phone, birthDate, isActive, membershipType, balance }
   clientes.push(clienteParaRegistrar)
 
   res.status(201).json({ cliente: clienteParaRegistrar })
 })
 ```
 
-**Prueba en Thunder Client:**
+**Prueba en Thunder Client o Postman:**
 - Método: `POST`
 - URL: `http://localhost:3000/`
 - Body (JSON):
   ```json
   {
-    "nombre": "Ana García",
-    "fechaNacimiento": "1995-03-20"
+    "firstName": "Ana",
+    "lastName": "García",
+    "email": "ana.garcia@email.com",
+    "phone": "+51 999 123 456",
+    "birthDate": "1995-03-20",
+    "isActive": true,
+    "membershipType": "premium",
+    "balance": 150.00
   }
   ```
 - Respuesta esperada: `201 Created`
 
+**O desde la terminal con `curl`:**
+```bash
+curl -X POST http://localhost:3000/ \
+  -H "Content-Type: application/json" \
+  -d '{
+    "firstName": "Ana",
+    "lastName": "García",
+    "email": "ana.garcia@email.com",
+    "phone": "+51 999 123 456",
+    "birthDate": "1995-03-20",
+    "isActive": true,
+    "membershipType": "premium",
+    "balance": 150.00
+  }'
+```
+> - `-X POST` → indica el verbo HTTP
+> - `-H "Content-Type: application/json"` → agrega el header que le dice al servidor que el body es JSON
+> - `-d '...'` → es el body (data) de la petición
+
+> **Tipos de datos que aparecen aquí:**
+> | Campo            | Tipo JS   | Tipo SQL         | Notas                             |
+> |------------------|-----------|------------------|-----------------------------------|
+> | `firstName`      | `string`  | `VARCHAR(100)`   |                                   |
+> | `lastName`       | `string`  | `VARCHAR(100)`   |                                   |
+> | `email`          | `string`  | `VARCHAR(150)`   | Único por cliente                 |
+> | `phone`          | `string`  | `VARCHAR(20)`    | Opcional                          |
+> | `birthDate`      | `string`  | `DATE`           | Formato ISO: `"YYYY-MM-DD"`       |
+> | `isActive`       | `boolean` | `BOOLEAN`        | `true` / `false`                  |
+> | `membershipType` | `string`  | `VARCHAR(20)`    | `"basic"` \| `"premium"` \| `"vip"` |
+> | `balance`        | `number`  | `NUMERIC(10,2)`  | Decimal con 2 lugares             |
+
 Luego vuelve a hacer `GET /` y verifica que el cliente aparece en la lista.
+
+---
+
+> **Ejercicio:** Implementa el `GET /:id` que está comentado en el `index.js`. Usa `Array.find()` para buscar el cliente por `id`. Si no existe, responde `404`.
 
 ---
 
@@ -270,29 +317,126 @@ const pool = new Pool({
 })
 ```
 
+### 3.4b — Mejora: mover las credenciales a variables de entorno
+
+Fíjate que en el paso anterior dejaste la contraseña hardcodeada en el código. Si alguna vez subes esto a GitHub, cualquier persona puede verla. Lo correcto es usar **variables de entorno**.
+
+Vamos a aplicar la mejora en pasos para que puedas probar que todo sigue funcionando.
+
+**Paso 1 — Instalar `dotenv` y verificar que el servidor sigue arrancando:**
+
+```bash
+npm install dotenv
+```
+
+Agrega esta línea al inicio de `index.js`, como primera línea del archivo:
+
+```js
+require('dotenv').config()
+```
+
+Guarda y verifica que el servidor sigue corriendo sin errores:
+
+```bash
+npm run dev
+# → Servidor corriendo en http://localhost:3000
+```
+
+Nada debería cambiar todavía — `dotenv` carga variables de un archivo `.env` que aún no existe, así que simplemente no hace nada.
+
+---
+
+**Paso 2 — Crear el archivo `.env` con las credenciales:**
+
+Crea el archivo `.env` en la raíz del proyecto:
+
+```
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=clientes_db
+DB_USER=admin
+DB_PASSWORD=admin123
+```
+
+Guarda y verifica que el servidor sigue corriendo:
+
+```bash
+npm run dev
+# → Servidor corriendo en http://localhost:3000
+```
+
+Todavía no pasa nada — el archivo existe, pero el código del `Pool` sigue usando los valores hardcodeados.
+
+---
+
+**Paso 3 — Actualizar el `Pool` para leer desde `process.env`:**
+
+Reemplaza la configuración del `Pool` en `index.js`:
+
+```js
+const pool = new Pool({
+  host: process.env.DB_HOST,
+  port: process.env.DB_PORT,
+  database: process.env.DB_NAME,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+})
+```
+
+Guarda y prueba un `GET /` desde Thunder Client, Postman o curl. Debe seguir devolviendo datos — ahora leyendo las credenciales desde el archivo `.env`.
+
+---
+
+**Paso 4 — Proteger el archivo `.env` con `.gitignore`:**
+
+Abre el archivo `.gitignore` (o créalo si no existe) y agrega:
+
+```
+.env
+node_modules/
+```
+
+Esto asegura que Git nunca incluya el `.env` en un commit. Las credenciales quedan solo en tu máquina.
+
+> **¿Por qué importa esto?** El código va a GitHub. Las credenciales no deben ir nunca ahí. `.env` es el contrato entre "lo que el código necesita" y "los valores que dependen del entorno donde corre".
+
+---
+
 ### 3.5 Crear la tabla de clientes
 
 Agrega esta función y ejecútala al arrancar el servidor:
 
 ```js
 // Crea la tabla si no existe
-async function crearTabla() {
+async function createTable() {
   await pool.query(`
-    CREATE TABLE IF NOT EXISTS clientes (
-      id SERIAL PRIMARY KEY,
-      nombre VARCHAR(100) NOT NULL,
-      fecha_nacimiento DATE NOT NULL
+    CREATE TABLE IF NOT EXISTS clients (
+      id              SERIAL PRIMARY KEY,
+      first_name      VARCHAR(100)    NOT NULL,
+      last_name       VARCHAR(100)    NOT NULL,
+      email           VARCHAR(150)    NOT NULL UNIQUE,
+      phone           VARCHAR(20),
+      birth_date      DATE            NOT NULL,
+      is_active       BOOLEAN         NOT NULL DEFAULT true,
+      membership_type VARCHAR(20)     NOT NULL DEFAULT 'basic',
+      balance         NUMERIC(10,2)   NOT NULL DEFAULT 0.00
     )
   `)
-  console.log('Tabla clientes lista')
+  console.log('Tabla clients lista')
 }
 ```
+
+> **Columnas nuevas que practicamos aquí:**
+> - `UNIQUE` — PostgreSQL rechaza emails duplicados
+> - `DEFAULT` — valor automático si no se envía el campo
+> - `BOOLEAN` — el driver `pg` lo convierte automáticamente a `true`/`false` en JS
+> - `NUMERIC(10,2)` — decimal con precisión exacta (ideal para dinero)
 
 Y en `app.listen`, llama a la función:
 
 ```js
 app.listen(port, async () => {
-  await crearTabla()
+  await createTable()
   console.log(`Servidor corriendo en http://localhost:${port}`)
 })
 ```
@@ -303,8 +447,8 @@ Reemplaza el endpoint GET por:
 
 ```js
 app.get('/', async (req, res) => {
-  const resultado = await pool.query('SELECT * FROM clientes')
-  res.status(200).json({ clientes: resultado.rows })
+  const result = await pool.query('SELECT * FROM clients')
+  res.status(200).json({ clients: result.rows })
 })
 ```
 
@@ -314,22 +458,130 @@ Reemplaza el endpoint POST por:
 
 ```js
 app.post('/', async (req, res) => {
-  const { nombre, fechaNacimiento } = req.body
+  const { firstName, lastName, email, phone, birthDate, isActive, membershipType, balance } = req.body
 
-  const resultado = await pool.query(
-    'INSERT INTO clientes (nombre, fecha_nacimiento) VALUES ($1, $2) RETURNING *',
-    [nombre, fechaNacimiento]
+  const result = await pool.query(
+    `INSERT INTO clients
+       (first_name, last_name, email, phone, birth_date, is_active, membership_type, balance)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     RETURNING *`,
+    [firstName, lastName, email, phone, birthDate, isActive, membershipType, balance]
   )
 
-  const clienteCreado = resultado.rows[0]
+  const createdClient = result.rows[0]
 
-  res.status(201).json({ cliente: clienteCreado })
+  res.status(201).json({ client: createdClient })
 })
 ```
 
 > `RETURNING *` hace que PostgreSQL devuelva el registro recién insertado, incluyendo el `id` generado automáticamente.
 
 **Prueba:** Crea un cliente con POST y luego ve a GET. Ahora los datos persisten aunque reinicies el servidor.
+
+### 3.8 — Nota: camelCase en JS vs snake_case en SQL
+
+Cuando revisas la respuesta del POST, verás algo así:
+
+```json
+{
+  "client": {
+    "id": 1,
+    "first_name": "Ana",
+    "last_name": "García",
+    "email": "ana.garcia@email.com",
+    "birth_date": "1995-03-20",
+    "is_active": true,
+    "membership_type": "premium",
+    "balance": "150.00"
+  }
+}
+```
+
+Hay dos cosas que vale la pena notar:
+
+**1. Las claves vienen en `snake_case`**, no en `camelCase`.
+Enviaste `firstName`, pero recibes `first_name`. Eso es porque `pg` mapea directamente los nombres de las columnas SQL — y en SQL la convención es `snake_case`. Cuando en la Parte 5 separemos el código en capas, podrías hacer la conversión en el controller antes de responder al cliente. Por ahora, es importante que entiendas de dónde viene esa diferencia.
+
+**2. `balance` llega como string `"150.00"`, no como número.**
+
+> **Atención — esto sorprende a todo el mundo la primera vez.** PostgreSQL usa `NUMERIC` con precisión arbitraria (más preciso que un `float64` de JavaScript). Para no perder decimales, el driver `pg` lo devuelve como string. Si necesitas operarlo como número, conviértelo explícitamente:
+
+```js
+parseFloat(result.rows[0].balance) // → 150
+```
+
+Agrega un `console.log(result.rows[0])` en el POST y observa la salida en la terminal — es la mejor forma de ver exactamente qué objeto te está entregando `pg`.
+
+### 3.9 — Mejora: manejo de errores con try/catch
+
+Ahora mismo, si la base de datos falla (conexión caída, email duplicado, formato de fecha inválido), tu servidor va a crashear la request y el cliente no recibe ninguna respuesta útil. Peor aún: el error aparece como un stack trace en la consola que no le dice nada al que hizo la petición.
+
+**Paso 1 — Envuelve el handler del POST en un try/catch:**
+
+```js
+app.post('/', async (req, res) => {
+  try {
+    const { firstName, lastName, email, phone, birthDate, isActive, membershipType, balance } = req.body
+
+    const result = await pool.query(
+      `INSERT INTO clients
+         (first_name, last_name, email, phone, birth_date, is_active, membership_type, balance)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *`,
+      [firstName, lastName, email, phone, birthDate, isActive, membershipType, balance]
+    )
+
+    res.status(201).json({ client: result.rows[0] })
+  } catch (error) {
+    console.error(error)
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
+```
+
+Guarda y verifica que el servidor sigue funcionando con un POST normal.
+
+---
+
+**Paso 2 — Provoca el error a propósito:**
+
+Intenta crear dos clientes con el **mismo email**. Envía el mismo POST dos veces seguidas.
+
+Sin el try/catch: el servidor crasheaba y no respondía nada.
+Con el try/catch: el servidor responde `500 Internal Server Error` y sigue vivo.
+
+Mira la consola — verás el error de PostgreSQL:
+```
+error: duplicate key value violates unique constraint "clients_email_key"
+```
+
+---
+
+**Paso 3 — Devolver un error más específico al cliente:**
+
+`500` significa "algo salió mal en el servidor, no sé qué". Pero en este caso *sí sabemos* qué salió mal: el email ya existe. Eso es un error del cliente (`4xx`), no del servidor (`5xx`).
+
+PostgreSQL incluye un código de error en la excepción. Para el caso de violación de UNIQUE, el código es `'23505'`:
+
+```js
+  } catch (error) {
+    console.error(error)
+
+    if (error.code === '23505') {
+      return res.status(409).json({ error: 'Email already registered' })
+    }
+
+    res.status(500).json({ error: 'Internal server error' })
+  }
+```
+
+> `409 Conflict` es el status HTTP para "el recurso ya existe y hay un conflicto con el estado actual".
+
+Prueba nuevamente con el email duplicado — ahora el cliente recibe una respuesta clara y el status correcto.
+
+---
+
+> **Ejercicio:** Envía una `birthDate` con formato inválido, por ejemplo `"hola"`. ¿Qué pasa? ¿Qué status devuelve el servidor? ¿Debería ser `500` o algo más específico?
 
 ---
 
@@ -343,16 +595,16 @@ CRUD = **C**reate, **R**ead, **U**pdate, **D**elete. Tenemos C y R. Nos faltan U
 app.get('/:id', async (req, res) => {
   const { id } = req.params
 
-  const resultado = await pool.query(
-    'SELECT * FROM clientes WHERE id = $1',
+  const result = await pool.query(
+    'SELECT * FROM clients WHERE id = $1',
     [id]
   )
 
-  if (resultado.rows.length === 0) {
-    return res.status(404).json({ error: 'Cliente no encontrado' })
+  if (result.rows.length === 0) {
+    return res.status(404).json({ error: 'Client not found' })
   }
 
-  res.status(200).json({ cliente: resultado.rows[0] })
+  res.status(200).json({ client: result.rows[0] })
 })
 ```
 
@@ -365,18 +617,22 @@ app.get('/:id', async (req, res) => {
 ```js
 app.put('/:id', async (req, res) => {
   const { id } = req.params
-  const { nombre, fechaNacimiento } = req.body
+  const { firstName, lastName, email, phone, birthDate, isActive, membershipType, balance } = req.body
 
-  const resultado = await pool.query(
-    'UPDATE clientes SET nombre = $1, fecha_nacimiento = $2 WHERE id = $3 RETURNING *',
-    [nombre, fechaNacimiento, id]
+  const result = await pool.query(
+    `UPDATE clients
+     SET first_name = $1, last_name = $2, email = $3, phone = $4,
+         birth_date = $5, is_active = $6, membership_type = $7, balance = $8
+     WHERE id = $9
+     RETURNING *`,
+    [firstName, lastName, email, phone, birthDate, isActive, membershipType, balance, id]
   )
 
-  if (resultado.rows.length === 0) {
-    return res.status(404).json({ error: 'Cliente no encontrado' })
+  if (result.rows.length === 0) {
+    return res.status(404).json({ error: 'Client not found' })
   }
 
-  res.status(200).json({ cliente: resultado.rows[0] })
+  res.status(200).json({ client: result.rows[0] })
 })
 ```
 
@@ -386,28 +642,32 @@ app.put('/:id', async (req, res) => {
 app.delete('/:id', async (req, res) => {
   const { id } = req.params
 
-  const resultado = await pool.query(
-    'DELETE FROM clientes WHERE id = $1 RETURNING *',
+  const result = await pool.query(
+    'DELETE FROM clients WHERE id = $1 RETURNING *',
     [id]
   )
 
-  if (resultado.rows.length === 0) {
-    return res.status(404).json({ error: 'Cliente no encontrado' })
+  if (result.rows.length === 0) {
+    return res.status(404).json({ error: 'Client not found' })
   }
 
-  res.status(200).json({ mensaje: 'Cliente eliminado', cliente: resultado.rows[0] })
+  res.status(200).json({ message: 'Client deleted', client: result.rows[0] })
 })
 ```
 
 **Prueba todos los endpoints:**
 
-| Acción                    | Método   | URL                        | Body                                            |
-|---------------------------|----------|----------------------------|-------------------------------------------------|
-| Listar todos              | `GET`    | `/`                        | —                                               |
-| Obtener uno               | `GET`    | `/:id`                     | —                                               |
-| Crear                     | `POST`   | `/`                        | `{ "nombre": "...", "fechaNacimiento": "..." }` |
-| Actualizar completo       | `PUT`    | `/:id`                     | `{ "nombre": "...", "fechaNacimiento": "..." }` |
-| Eliminar                  | `DELETE` | `/:id`                     | —                                               |
+| Acción              | Método   | URL    | Body                                                          |
+|---------------------|----------|--------|---------------------------------------------------------------|
+| Listar todos        | `GET`    | `/`    | —                                                             |
+| Obtener uno         | `GET`    | `/:id` | —                                                             |
+| Crear               | `POST`   | `/`    | `{ "firstName": "...", "lastName": "...", "email": "...", ... }` |
+| Actualizar completo | `PUT`    | `/:id` | `{ "firstName": "...", "lastName": "...", "email": "...", ... }` |
+| Eliminar            | `DELETE` | `/:id` | —                                                             |
+
+---
+
+> **Ejercicio:** Haz un `DELETE /999` y luego un `PUT /999`. ¿Se comportan igual? ¿Deberían? Ahora agrega `try/catch` al `PUT` y al `DELETE` igual que hiciste con el `POST`.
 
 ---
 
@@ -444,87 +704,94 @@ const pool = new Pool({
 module.exports = pool
 ```
 
-### 5.2 `src/controllers/clientes.js` — Lógica de negocio
+### 5.2 `src/controllers/clients.js` — Lógica de negocio
 
 ```js
 const pool = require('../db')
 
-const listarClientes = async (req, res) => {
-  const resultado = await pool.query('SELECT * FROM clientes')
-  res.status(200).json({ clientes: resultado.rows })
+const listClients = async (req, res) => {
+  const result = await pool.query('SELECT * FROM clients')
+  res.status(200).json({ clients: result.rows })
 }
 
-const obtenerCliente = async (req, res) => {
+const getClient = async (req, res) => {
   const { id } = req.params
-  const resultado = await pool.query('SELECT * FROM clientes WHERE id = $1', [id])
-  if (resultado.rows.length === 0) {
-    return res.status(404).json({ error: 'Cliente no encontrado' })
+  const result = await pool.query('SELECT * FROM clients WHERE id = $1', [id])
+  if (result.rows.length === 0) {
+    return res.status(404).json({ error: 'Client not found' })
   }
-  res.status(200).json({ cliente: resultado.rows[0] })
+  res.status(200).json({ client: result.rows[0] })
 }
 
-const crearCliente = async (req, res) => {
-  const { nombre, fechaNacimiento } = req.body
-  const resultado = await pool.query(
-    'INSERT INTO clientes (nombre, fecha_nacimiento) VALUES ($1, $2) RETURNING *',
-    [nombre, fechaNacimiento]
+const createClient = async (req, res) => {
+  const { firstName, lastName, email, phone, birthDate, isActive, membershipType, balance } = req.body
+  const result = await pool.query(
+    `INSERT INTO clients
+       (first_name, last_name, email, phone, birth_date, is_active, membership_type, balance)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     RETURNING *`,
+    [firstName, lastName, email, phone, birthDate, isActive, membershipType, balance]
   )
-  res.status(201).json({ cliente: resultado.rows[0] })
+  res.status(201).json({ client: result.rows[0] })
 }
 
-const actualizarCliente = async (req, res) => {
+const updateClient = async (req, res) => {
   const { id } = req.params
-  const { nombre, fechaNacimiento } = req.body
-  const resultado = await pool.query(
-    'UPDATE clientes SET nombre = $1, fecha_nacimiento = $2 WHERE id = $3 RETURNING *',
-    [nombre, fechaNacimiento, id]
+  const { firstName, lastName, email, phone, birthDate, isActive, membershipType, balance } = req.body
+  const result = await pool.query(
+    `UPDATE clients
+     SET first_name = $1, last_name = $2, email = $3, phone = $4,
+         birth_date = $5, is_active = $6, membership_type = $7, balance = $8
+     WHERE id = $9
+     RETURNING *`,
+    [firstName, lastName, email, phone, birthDate, isActive, membershipType, balance, id]
   )
-  if (resultado.rows.length === 0) {
-    return res.status(404).json({ error: 'Cliente no encontrado' })
+  if (result.rows.length === 0) {
+    return res.status(404).json({ error: 'Client not found' })
   }
-  res.status(200).json({ cliente: resultado.rows[0] })
+  res.status(200).json({ client: result.rows[0] })
 }
 
-const eliminarCliente = async (req, res) => {
+const deleteClient = async (req, res) => {
   const { id } = req.params
-  const resultado = await pool.query(
-    'DELETE FROM clientes WHERE id = $1 RETURNING *',
+  const result = await pool.query(
+    'DELETE FROM clients WHERE id = $1 RETURNING *',
     [id]
   )
-  if (resultado.rows.length === 0) {
-    return res.status(404).json({ error: 'Cliente no encontrado' })
+  if (result.rows.length === 0) {
+    return res.status(404).json({ error: 'Client not found' })
   }
-  res.status(200).json({ mensaje: 'Cliente eliminado', cliente: resultado.rows[0] })
+  res.status(200).json({ message: 'Client deleted', client: result.rows[0] })
 }
 
 module.exports = {
-  listarClientes,
-  obtenerCliente,
-  crearCliente,
-  actualizarCliente,
-  eliminarCliente,
+  listClients,
+  getClient,
+  createClient,
+  updateClient,
+  deleteClient,
 }
 ```
 
-### 5.3 `src/routes/clientes.js` — Definición de rutas
+### 5.3 `src/routes/clients.js` — Definición de rutas
 
 ```js
 const { Router } = require('express')
 const {
-  listarClientes,
-  obtenerCliente,
-  crearCliente,
-  actualizarCliente,
-  eliminarCliente,
-} = require('../controllers/clientes')
+  listClients,
+  getClient,
+  createClient,
+  updateClient,
+  deleteClient,
+} = require('../controllers/clients')
 
 const router = Router()
 
-router.get('/', listarClientes)
-router.get('/:id', obtenerCliente)
-router.post('/', crearCliente)
-router.put('/:id', actualizarCliente)
-router.delete('/:id', eliminarCliente)
+router.get('/', listClients)
+router.get('/:id', getClient)
+router.post('/', createClient)
+router.put('/:id', updateClient)
+router.delete('/:id', deleteClient)
 
 module.exports = router
 ```
@@ -533,26 +800,30 @@ module.exports = router
 
 ```js
 const express = require('express')
-const clientesRouter = require('./src/routes/clientes')
+const clientsRouter = require('./src/routes/clients')
 
 const app = express()
 const port = 3000
 
 app.use(express.json())
 
-// Montamos las rutas de clientes en el path /clientes
-app.use('/clientes', clientesRouter)
+// Montamos las rutas de clients en el path /clients
+app.use('/clients', clientsRouter)
 
 app.listen(port, () => {
   console.log(`Servidor corriendo en http://localhost:${port}`)
 })
 ```
 
-> Nota: al montar las rutas en `/clientes`, los endpoints ahora son:
-> - `GET /clientes`
-> - `POST /clientes`
-> - `GET /clientes/:id`
+> Nota: al montar las rutas en `/clients`, los endpoints ahora son:
+> - `GET /clients`
+> - `POST /clients`
+> - `GET /clients/:id`
 > - etc.
+
+---
+
+> **Ejercicio:** Agrega el endpoint `PATCH /clients/:id/balance` que solo actualice el campo `balance` de un cliente. Decide en qué archivo va la lógica y en cuál va la ruta.
 
 ---
 
@@ -577,10 +848,26 @@ docker compose down -v
 
 ---
 
-## Próximos pasos (fuera del alcance de este laboratorio)
+## Próximos pasos
 
-- Variables de entorno con `dotenv` (no dejar contraseñas en el código)
-- Validación de datos de entrada
-- Manejo de errores centralizado
-- PATCH — actualización parcial
-- Paginación en el GET de listado
+Estos temas quedan fuera del alcance de este laboratorio, pero son el siguiente nivel natural. Si tienes tiempo, investiga cada uno:
+
+---
+
+**Validación de datos de entrada**
+Ahora mismo el servidor acepta cualquier body, incluso uno vacío. Investiga el paquete `express-validator` o `zod`. La pregunta clave: ¿dónde debería vivir la validación — en el controller o en la ruta?
+
+---
+
+**Manejo de errores centralizado**
+En lugar de repetir el bloque `catch` en cada handler, Express permite un middleware especial de 4 parámetros `(err, req, res, next)` que captura todos los errores en un solo lugar. Busca: *"Express error handling middleware"*.
+
+---
+
+**PATCH — actualización parcial**
+`PUT` reemplaza el recurso completo. `PATCH` solo modifica los campos que envías. El reto está en el SQL: ¿cómo construyes un `UPDATE` dinámico que solo toque las columnas que llegaron en el body?
+
+---
+
+**Paginación en el GET de listado**
+Cuando hay miles de clientes, devolver todos de una sola vez es ineficiente. Investiga `LIMIT` y `OFFSET` en SQL, y cómo recibirlos desde la URL con `req.query` (ej: `GET /clients?page=2&limit=10`).
