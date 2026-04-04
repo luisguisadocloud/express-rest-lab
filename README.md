@@ -139,7 +139,7 @@ const port = 3000
 app.use(express.json())
 
 // "Base de datos" simulada en memoria
-const clientes = []
+const clients = []
 
 app.listen(port, () => {
   console.log(`Servidor corriendo en http://localhost:${port}`)
@@ -158,16 +158,16 @@ npm run dev
 Agrega esta ruta **antes** de `app.listen`:
 
 ```js
-// GET / → devuelve todos los clientes
+// GET / → devuelve todos los clients
 app.get('/', (req, res) => {
-  res.status(200).json({ clientes })
+  res.status(200).json({ clients })
 })
 ```
 
 **Prueba en Thunder Client o Postman:**
 - Método: `GET`
 - URL: `http://localhost:3000/`
-- Respuesta esperada: `200 OK` con `{ "clientes": [] }`
+- Respuesta esperada: `200 OK` con `{ "clients": [] }`
 
 **O desde la terminal con `curl`:**
 ```bash
@@ -182,10 +182,10 @@ curl http://localhost:3000/
 app.post('/', (req, res) => {
   const { firstName, lastName, email, phone, birthDate, isActive, membershipType, balance } = req.body
 
-  const clienteParaRegistrar = { firstName, lastName, email, phone, birthDate, isActive, membershipType, balance }
-  clientes.push(clienteParaRegistrar)
+  const newClient = { firstName, lastName, email, phone, birthDate, isActive, membershipType, balance }
+  clients.push(newClient)
 
-  res.status(201).json({ cliente: clienteParaRegistrar })
+  res.status(201).json({ client: newClient })
 })
 ```
 
@@ -681,9 +681,9 @@ express-rest-lab/
 ├── src/
 │   ├── db.js             ← Configuración de la conexión a la base de datos
 │   ├── routes/
-│   │   └── clientes.js   ← Definición de las rutas de clientes
+│   │   └── clients.js    ← Definición de las rutas de clients
 │   └── controllers/
-│       └── clientes.js   ← Lógica de cada endpoint
+│       └── clients.js    ← Lógica de cada endpoint
 ├── docker-compose.yml
 └── package.json
 ```
